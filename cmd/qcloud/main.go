@@ -29,7 +29,7 @@ func main() {
 	cmd.SetContext(ctx)
 	if err := cmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		if hint := cli.ErrorHint(err); hint != "" {
+		if hint := cli.ErrorHint(err, s.Config.ConsoleURL(), s.Config.AccountID()); hint != "" {
 			fmt.Fprintln(os.Stderr, hint)
 		}
 

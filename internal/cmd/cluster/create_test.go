@@ -13,6 +13,8 @@ import (
 	clusterv1 "github.com/qdrant/qdrant-cloud-public-api/gen/go/qdrant/cloud/cluster/v1"
 	commonv1 "github.com/qdrant/qdrant-cloud-public-api/gen/go/qdrant/cloud/common/v1"
 
+	"github.com/qdrant/qcloud-cli/internal/cli"
+	"github.com/qdrant/qcloud-cli/internal/qcloudapi"
 	"github.com/qdrant/qcloud-cli/internal/testutil"
 )
 
@@ -1614,4 +1616,27 @@ func TestCreateCluster_MiscFlags(t *testing.T) {
 	assert.True(t, cluster.GetConfiguration().GetDatabaseConfiguration().GetCollection().GetVectors().GetOnDisk())
 	assert.Equal(t, "v1.13.0", cluster.GetConfiguration().GetVersion())
 	assert.Equal(t, uint32(3), cluster.GetConfiguration().GetNumberOfNodes())
+}
+
+func TestCreateCluster_MissingPaymentMethod(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+
+	env.Server.CreateClusterCalls.Always(func(ctx context.Context, _ *clusterv1.CreateClusterRequest) (*clusterv1.CreateClusterResponse, error) {
+		return nil, testutil.InvalidPaymentDetailsError(ctx)
+	})
+
+	_, _, err := testutil.Exec(t, env,
+		"cluster", "create",
+		"--name", "my-cluster",
+		"--cloud-provider", "aws",
+		"--cloud-region", "us-east-1",
+		"--package", "00000000-0000-0000-0000-000000000001",
+	)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to create cluster")
+	assert.Equal(t, qcloudapi.ErrorCodeInvalidPaymentDetails, qcloudapi.ErrorCode(err))
+
+	hint := cli.ErrorHint(err, env.State.Config.ConsoleURL(), env.State.Config.AccountID())
+	assert.Contains(t, hint, "payment details are missing or outdated")
+	assert.Contains(t, hint, "https://cloud.qdrant.io/accounts/test-account-id/billing/payments")
 }
