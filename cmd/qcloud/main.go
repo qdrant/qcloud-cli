@@ -28,8 +28,8 @@ func main() {
 	cmd := cli.NewRootCommand(s)
 	cmd.SetContext(ctx)
 	if err := cmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		if hint := cli.ErrorHint(err); hint != "" {
+		fmt.Fprintln(os.Stderr, cli.ErrorMessage(err))
+		if hint := cli.ErrorHint(err, s.Config.ConsoleURL(), s.Config.AccountID()); hint != "" {
 			fmt.Fprintln(os.Stderr, hint)
 		}
 

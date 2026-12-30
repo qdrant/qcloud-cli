@@ -10,6 +10,8 @@ import (
 
 	spacev1 "github.com/qdrant/qdrant-cloud-public-api/gen/go/qdrant/cloud/serverless/space/v1"
 
+	"github.com/qdrant/qcloud-cli/internal/cli"
+	"github.com/qdrant/qcloud-cli/internal/qcloudapi"
 	"github.com/qdrant/qcloud-cli/internal/resource"
 	"github.com/qdrant/qcloud-cli/internal/testutil"
 )
@@ -260,4 +262,22 @@ func TestSpaceCreate_APIError(t *testing.T) {
 		"--cloud-region", "eu-central-1", "--name", "my-space",
 	)
 	require.Error(t, err)
+}
+
+func TestSpaceCreate_MissingPaymentMethod(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+
+	env.ServerlessSpaceServer.CreateSpaceCalls.Always(func(ctx context.Context, _ *spacev1.CreateSpaceRequest) (*spacev1.CreateSpaceResponse, error) {
+		return nil, testutil.InvalidPaymentDetailsError(ctx)
+	})
+
+	_, _, err := testutil.Exec(t, env, "serverless", "space", "create",
+		"--cloud-region", "eu-central-1", "--name", "my-space",
+	)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to create space")
+	assert.Equal(t, qcloudapi.ErrorCodeInvalidPaymentDetails, qcloudapi.ErrorCode(err))
+
+	hint := cli.ErrorHint(err, env.State.Config.ConsoleURL(), env.State.Config.AccountID())
+	assert.Contains(t, hint, "https://cloud.qdrant.io/accounts/test-account-id/billing/payments")
 }
