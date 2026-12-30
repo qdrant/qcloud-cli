@@ -40,7 +40,7 @@ func TestErrorHint_PaymentDetails(t *testing.T) {
 	t.Run("links to the account's payment page", func(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t,
-			"The account has no valid payment method: payment details are missing or outdated. Add a payment method at https://cloud.qdrant.io/accounts/acc-1/billing/payments and try again.",
+			"Add a payment method at https://cloud.qdrant.io/accounts/acc-1/billing/payments and try again.",
 			ErrorHint(paymentErr, "https://cloud.qdrant.io", "acc-1"))
 	})
 
@@ -54,7 +54,7 @@ func TestErrorHint_PaymentDetails(t *testing.T) {
 	t.Run("without an account it gives no link", func(t *testing.T) {
 		t.Parallel()
 		hint := ErrorHint(paymentErr, "https://cloud.qdrant.io", "")
-		assert.Contains(t, hint, "payment details are missing or outdated")
+		assert.Equal(t, "Add a payment method in the Qdrant Cloud console and try again.", hint)
 		assert.NotContains(t, hint, "/accounts/")
 	})
 
@@ -62,5 +62,35 @@ func TestErrorHint_PaymentDetails(t *testing.T) {
 		t.Parallel()
 		err := qcloudapi.NewError("E1103", status.Error(codes.ResourceExhausted, "quota"))
 		assert.Empty(t, ErrorHint(err, "https://cloud.qdrant.io", "acc-1"))
+	})
+}
+
+func TestErrorMessage(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an error with a Qdrant Cloud error code drops the gRPC framing", func(t *testing.T) {
+		t.Parallel()
+		err := fmt.Errorf("failed to create cluster: %w", fmt.Errorf("%w (trace ID: abc-123)",
+			qcloudapi.NewError(qcloudapi.ErrorCodeInvalidPaymentDetails,
+				status.Error(codes.FailedPrecondition, "Payment details missing or outdated"))))
+		assert.Equal(t, "Failed to create cluster: Payment details missing or outdated (trace ID: abc-123)", ErrorMessage(err))
+	})
+
+	t.Run("a plain gRPC error keeps its status code", func(t *testing.T) {
+		t.Parallel()
+		err := fmt.Errorf("failed to get cluster: %w", status.Error(codes.NotFound, "cluster not found"))
+		assert.Equal(t, "Failed to get cluster: rpc error: code = NotFound desc = cluster not found", ErrorMessage(err))
+	})
+
+	t.Run("a non-gRPC error is unchanged", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Plain error", ErrorMessage(fmt.Errorf("plain error")))
+	})
+
+	t.Run("an already capitalized or non-letter start is kept", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Cluster not found", ErrorMessage(fmt.Errorf("Cluster not found")))
+		assert.Equal(t, `"foo" is not a valid ID`, ErrorMessage(fmt.Errorf(`"foo" is not a valid ID`)))
+		assert.Empty(t, ErrorMessage(fmt.Errorf("")))
 	})
 }

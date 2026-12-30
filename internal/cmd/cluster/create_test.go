@@ -1636,7 +1636,8 @@ func TestCreateCluster_MissingPaymentMethod(t *testing.T) {
 	assert.Contains(t, err.Error(), "failed to create cluster")
 	assert.Equal(t, qcloudapi.ErrorCodeInvalidPaymentDetails, qcloudapi.ErrorCode(err))
 
+	assert.Equal(t, "Failed to create cluster: payment details missing or outdated", cli.ErrorMessage(err))
+
 	hint := cli.ErrorHint(err, env.State.Config.ConsoleURL(), env.State.Config.AccountID())
-	assert.Contains(t, hint, "payment details are missing or outdated")
 	assert.Contains(t, hint, "https://cloud.qdrant.io/accounts/test-account-id/billing/payments")
 }

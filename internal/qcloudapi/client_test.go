@@ -67,6 +67,22 @@ func TestAuthInterceptor_TraceID(t *testing.T) {
 		assert.Contains(t, err.Error(), "(trace ID: id-1|id-2)")
 	})
 
+	t.Run("a repeated trace ID is shown once", func(t *testing.T) {
+		orig := errors.New("something broke")
+		invoker := func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
+			for _, o := range opts {
+				if t, ok := o.(grpc.TrailerCallOption); ok {
+					*t.TrailerAddr = metadata.Pairs(traceIDTrailer, "abc-123", traceIDTrailer, "abc-123")
+				}
+			}
+
+			return orig
+		}
+		err := interceptor(context.Background(), "/test", nil, nil, nil, invoker)
+		require.Error(t, err)
+		assert.Equal(t, "something broke (trace ID: abc-123)", err.Error())
+	})
+
 	t.Run("error code in the trailer tags the error, keeping its status and trace ID", func(t *testing.T) {
 		invoker := func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
 			for _, o := range opts {

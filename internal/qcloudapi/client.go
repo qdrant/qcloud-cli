@@ -3,6 +3,7 @@ package qcloudapi
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"golang.org/x/oauth2"
@@ -257,7 +258,8 @@ func authInterceptor(authorization string) grpc.UnaryClientInterceptor {
 				err = NewError(code, err)
 			}
 
-			if ids := trailer.Get(traceIDTrailer); len(ids) > 0 {
+			// The gateway may repeat the same trace ID; show each one once.
+			if ids := uniqueValues(trailer.Get(traceIDTrailer)); len(ids) > 0 {
 				return fmt.Errorf("%w (trace ID: %s)", err, strings.Join(ids, "|"))
 			}
 		}
@@ -275,4 +277,16 @@ func firstValue(key string, mds ...metadata.MD) string {
 	}
 
 	return ""
+}
+
+// uniqueValues returns the non-empty values in order, each one once.
+func uniqueValues(values []string) []string {
+	var out []string
+	for _, v := range values {
+		if v != "" && !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+
+	return out
 }
